@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MapRoute — Sistem Routing Interaktif</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-dark:       #0d1117;
+      --bg-panel:      rgba(13,17,27,0.96);
+      --bg-card:       rgba(22,30,46,0.98);
+      --bg-input:      rgba(30,41,59,0.9);
+      --border:        rgba(99,130,255,0.18);
+      --blue:          #4f86f7;
+      --purple:        #a78bfa;
+      --cyan:          #22d3ee;
+      --green:         #10b981;
+      --red:           #ef4444;
+      --orange:        #f97316;
+      --text:          #e2e8f0;
+      --text2:         #94a3b8;
+      --muted:         #64748b;
+      --r:             8px;
+      --rmd:           12px;
+      --tr:            all .25s cubic-bezier(.4,0,.2,1);
+    }
+    html,body { width:100%; height:100%; font-family:'Inter',sans-serif; background:var(--bg-dark); color:var(--text); overflow:hidden; }
+    .wrap { display:flex; height:100vh; }
+
+    /* SIDEBAR */
+    .sidebar { width:310px; min-width:310px; background:var(--bg-panel); backdrop-filter:blur(20px); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:1000; overflow-y:auto; }
+    .shead { padding:18px 16px 12px; border-bottom:1px solid var(--border); background:linear-gradient(135deg,rgba(79,134,247,.08),rgba(167,139,250,.04)); flex-shrink:0; }
+    .logo { display:flex; align-items:center; gap:9px; margin-bottom:2px; }
+    .logo-ic { width:32px; height:32px; background:linear-gradient(135deg,var(--blue),var(--purple)); border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+    .logo h1 { font-size:17px; font-weight:700; background:linear-gradient(135deg,var(--blue),var(--purple)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+    .tagline { font-size:10px; color:var(--muted); }
+    .scont { flex:1; padding:12px; display:flex; flex-direction:column; gap:10px; }
+    .slabel { font-size:9px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+
+    /* MODE */
+    .modes { display:flex; gap:3px; background:var(--bg-input); padding:3px; border-radius:var(--r); border:1px solid var(--border); }
+    .mbtn { flex:1; padding:7px 3px; background:transparent; border:none; border-radius:6px; color:var(--text2); font-family:'Inter',sans-serif; font-size:10px; font-weight:500; cursor:pointer; transition:var(--tr); display:flex; flex-direction:column; align-items:center; gap:2px; }
+    .mbtn i { font-size:13px; }
+    .mbtn:hover { color:var(--text); background:rgba(79,134,247,.1); }
+    .mbtn.on { background:linear-gradient(135deg,var(--blue),var(--purple)); color:#fff; }
+
+    /* LOCATION CARD */
+    .lcard { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--rmd); padding:10px; transition:var(--tr); }
+    .lcard.on { border-color:var(--blue); box-shadow:0 0 0 2px rgba(79,134,247,.1); }
+    .lchead { display:flex; align-items:center; gap:7px; margin-bottom:7px; }
+    .ldot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
+    .ldot.s { background:var(--green); box-shadow:0 0 6px var(--green); }
+    .ldot.e { background:var(--red); box-shadow:0 0 6px var(--red); }
+    .llabel { font-size:10px; font-weight:600; color:var(--text2); text-transform:uppercase; letter-spacing:.8px; }
+    .lcoord { font-size:9px; color:var(--muted); margin-left:auto; font-family:monospace; }
+    .srow { display:flex; gap:4px; align-items:center; }
+    .sinput { flex:1; background:var(--bg-input); border:1px solid var(--border); border-radius:var(--r); padding:7px 9px; color:var(--text); font-family:'Inter',sans-serif; font-size:11px; outline:none; transition:var(--tr); }
+    .sinput::placeholder { color:var(--muted); }
+    .sinput:focus { border-color:var(--blue); box-shadow:0 0 0 2px rgba(79,134,247,.1); }
+    .sbtn { width:31px; height:31px; background:linear-gradient(135deg,var(--blue),var(--purple)); border:none; border-radius:var(--r); color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:11px; transition:var(--tr); flex-shrink:0; }
+    .sbtn:hover { transform:translateY(-1px); }
+    .sres { position:absolute; z-index:9999; background:var(--bg-card); border:1px solid var(--border); border-radius:var(--r); width:calc(100% - 37px); max-height:150px; overflow-y:auto; display:none; top:35px; left:0; }
+    .sres-item { padding:7px 10px; font-size:11px; cursor:pointer; border-bottom:1px solid rgba(99,130,255,.06); transition:var(--tr); }
+    .sres-item:last-child { border-bottom:none; }
+    .sres-item:hover { background:rgba(79,134,247,.1); color:var(--blue); }
+    .sres-name { font-weight:500; }
+    .sres-addr { font-size:9px; color:var(--muted); margin-top:1px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .chint { display:flex; align-items:center; gap:5px; margin-top:6px; padding:6px 9px; background:rgba(79,134,247,.05); border:1px dashed rgba(79,134,247,.2); border-radius:var(--r); font-size:10px; color:var(--text2); cursor:pointer; transition:var(--tr); }
+    .chint:hover { background:rgba(79,134,247,.1); border-color:rgba(79,134,247,.4); }
+    .chint i { color:var(--blue); font-size:11px; }
+    .chint.on { border-color:rgba(16,185,129,.25); background:rgba(16,185,129,.05); }
+    .chint.on i { color:var(--green); }
+
+    /* BUTTONS */
+    .btn { width:100%; padding:9px 12px; border:none; border-radius:var(--r); font-family:'Inter',sans-serif; font-size:12px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:var(--tr); }
+    .btn-p { background:linear-gradient(135deg,var(--blue),var(--purple)); color:#fff; box-shadow:0 4px 12px rgba(79,134,247,.25); }
+    .btn-p:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 6px 20px rgba(79,134,247,.45); }
+    .btn-p:disabled { opacity:.3; cursor:not-allowed; transform:none; }
+    .btn-g { background:linear-gradient(135deg,var(--green),var(--cyan)); color:#fff; box-shadow:0 4px 12px rgba(16,185,129,.25); }
+    .btn-g:hover { transform:translateY(-2px); }
+    .btn-d { background:rgba(239,68,68,.07); color:var(--red); border:1px solid rgba(239,68,68,.15); }
+    .btn-d:hover { background:rgba(239,68,68,.12); }
+
+    /* LEGEND */
+    .legend { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--rmd); padding:10px 11px; display:none; }
+    .legend.on { display:block; animation:si .3s ease; }
+    .leg-item { display:flex; align-items:center; gap:8px; padding:5px 0; cursor:pointer; border-radius:6px; transition:var(--tr); padding:5px 4px; }
+    .leg-item:hover { background:rgba(79,134,247,.07); }
+    .leg-line { height:4px; width:26px; border-radius:3px; flex-shrink:0; }
+    .leg-text { font-size:11px; color:var(--text2); font-weight:500; }
+    .leg-meta { font-size:10px; color:var(--muted); margin-left:auto; }
+
+    /* ROUTE INFO */
+    .rinfo { background:var(--bg-card); border:1px solid var(--border); border-radius:var(--rmd); padding:11px; display:none; }
+    .rinfo.on { display:block; animation:si .3s ease; }
+    .rstats { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:9px; }
+    .rstat { background:var(--bg-input); border-radius:var(--r); padding:9px; text-align:center; border:1px solid var(--border); }
+    .rstat-ic { font-size:15px; margin-bottom:2px; }
+    .rstat-v { font-size:19px; font-weight:700; line-height:1; }
+    .rstat-u { font-size:9px; color:var(--muted); margin-left:1px; }
+    .rstat-l { font-size:9px; color:var(--text2); margin-top:2px; }
+    .rstat:first-child .rstat-v { background:linear-gradient(135deg,var(--blue),var(--cyan)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+    .rstat:last-child  .rstat-v { background:linear-gradient(135deg,var(--green),var(--cyan)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+
+    /* STEPS */
+    .stog { width:100%; padding:6px; background:transparent; border:1px solid var(--border); border-radius:var(--r); color:var(--text2); font-family:'Inter',sans-serif; font-size:11px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; transition:var(--tr); margin-top:7px; }
+    .stog:hover { color:var(--blue); border-color:var(--blue); }
+    .scon { max-height:0; overflow:hidden; transition:max-height .5s ease; }
+    .scon.on { max-height:220px; }
+    .slist { margin-top:6px; max-height:200px; overflow-y:auto; }
+    .sitem { display:flex; gap:7px; padding:5px 0; border-bottom:1px solid rgba(99,130,255,.06); font-size:10px; }
+    .sitem:last-child { border-bottom:none; }
+    .snum { width:16px; height:16px; background:rgba(79,134,247,.12); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:8px; font-weight:700; color:var(--blue); flex-shrink:0; }
+    .stxt { color:var(--text2); line-height:1.4; }
+
+    /* STATUS */
+    .status { margin:0 12px 12px; padding:8px 11px; border-radius:var(--r); font-size:11px; display:flex; align-items:center; gap:6px; animation:fi .3s ease; }
+    .status.info    { background:rgba(79,134,247,.09);  border:1px solid rgba(79,134,247,.2);  color:var(--blue); }
+    .status.ok      { background:rgba(16,185,129,.09);  border:1px solid rgba(16,185,129,.2);  color:var(--green); }
+    .status.err     { background:rgba(239,68,68,.09);   border:1px solid rgba(239,68,68,.2);   color:var(--red); }
+    .status.load    { background:rgba(167,139,250,.09); border:1px solid rgba(167,139,250,.2); color:var(--purple); }
+    .spin { width:12px; height:12px; border:2px solid rgba(167,139,250,.3); border-top-color:var(--purple); border-radius:50%; animation:spin .8s linear infinite; flex-shrink:0; }
+
+    /* MAP */
+    .mwrap { position:relative; flex:1; }
+    #map { width:100%; height:100vh; cursor:crosshair; }
+    .mhint { position:absolute; bottom:24px; left:50%; transform:translateX(-50%); z-index:999; background:var(--bg-panel); backdrop-filter:blur(12px); border:1px solid var(--border); border-radius:40px; padding:7px 16px; font-size:11px; color:var(--text2); display:flex; align-items:center; gap:6px; pointer-events:none; white-space:nowrap; }
+    .pdot { width:7px; height:7px; border-radius:50%; background:var(--blue); animation:pulse 1.5s infinite; }
+    .pdot.g { background:var(--green); }
+    .pdot.r { background:var(--red); }
+
+    /* MOVING MARKER */
+    .mm { width:16px; height:16px; background:linear-gradient(135deg,var(--blue),var(--purple)); border-radius:50%; border:2px solid #fff; box-shadow:0 0 12px rgba(79,134,247,.8); animation:glow 1.5s infinite alternate; }
+
+    /* LEAFLET TOOLTIP */
+    .rtt { background:rgba(10,14,23,.96) !important; border:1px solid rgba(99,130,255,.3) !important; border-radius:9px !important; padding:9px 13px !important; font-family:'Inter',sans-serif !important; font-size:12px !important; color:#e2e8f0 !important; box-shadow:0 4px 18px rgba(0,0,0,.55) !important; pointer-events:none !important; white-space:nowrap !important; }
+    .rtt::before { display:none !important; }
+
+    /* LEAFLET */
+    .leaflet-popup-content-wrapper { background:var(--bg-card)!important; border:1px solid var(--border)!important; border-radius:var(--rmd)!important; color:var(--text)!important; }
+    .leaflet-popup-tip { background:var(--bg-card)!important; }
+    .leaflet-control-zoom { border:1px solid var(--border)!important; border-radius:var(--r)!important; overflow:hidden; }
+    .leaflet-control-zoom a { background:var(--bg-card)!important; color:var(--text)!important; border-bottom:1px solid var(--border)!important; }
+    .leaflet-control-zoom a:hover { background:var(--bg-input)!important; color:var(--blue)!important; }
+
+    @keyframes si   { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fi   { from{opacity:0} to{opacity:1} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    @keyframes pulse{ 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.5)} }
+    @keyframes glow { from{box-shadow:0 0 5px rgba(79,134,247,.5)} to{box-shadow:0 0 16px rgba(79,134,247,.95)} }
+
+    ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:rgba(99,130,255,.25);border-radius:3px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="shead">
+      <div class="logo">
+        <div class="logo-ic">&#128506;</div>
+        <h1>MapRoute</h1>
+      </div>
+      <p class="tagline">OSRM + OpenStreetMap &bull; Multi-Route</p>
+    </div>
+
+    <div class="scont">
+
+      <!-- Mode -->
+      <div>
+        <p class="slabel">Mode Transportasi</p>
+        <div class="modes">
+          <button class="mbtn on" data-mode="driving" onclick="setMode('driving')"><i class="fa-solid fa-car"></i><span>Mobil</span></button>
+          <button class="mbtn" data-mode="walking"  onclick="setMode('walking')"><i class="fa-solid fa-person-walking"></i><span>Jalan</span></button>
+          <button class="mbtn" data-mode="cycling"  onclick="setMode('cycling')"><i class="fa-solid fa-bicycle"></i><span>Sepeda</span></button>
+        </div>
+      </div>
+
+      <!-- Start -->
+      <div class="lcard" id="cardS">
+        <div class="lchead">
+          <div class="ldot s"></div>
+          <span class="llabel">Titik Awal</span>
+          <span class="lcoord" id="coordS">&#8212;</span>
+        </div>
+        <div style="position:relative">
+          <div class="srow">
+            <input class="sinput" id="inS" type="text" placeholder="Cari lokasi awal..." autocomplete="off" onkeydown="if(event.key==='Enter')geo('s')"/>
+            <button class="sbtn" onclick="geo('s')"><i class="fa-solid fa-magnifying-glass"></i></button>
+          </div>
+          <div class="sres" id="resS"></div>
+        </div>
+        <div class="chint" id="hintS" onclick="clickMode('s')">
+          <i id="hintSi" class="fa-regular fa-map-pin"></i>
+          <span id="hintSt">Klik untuk pilih dari peta</span>
+        </div>
+      </div>
+
+      <!-- End -->
+      <div class="lcard" id="cardE">
+        <div class="lchead">
+          <div class="ldot e"></div>
+          <span class="llabel">Titik Tujuan</span>
+          <span class="lcoord" id="coordE">&#8212;</span>
+        </div>
+        <div style="position:relative">
+          <div class="srow">
+            <input class="sinput" id="inE" type="text" placeholder="Cari lokasi tujuan..." autocomplete="off" onkeydown="if(event.key==='Enter')geo('e')"/>
+            <button class="sbtn" onclick="geo('e')"><i class="fa-solid fa-magnifying-glass"></i></button>
+          </div>
+          <div class="sres" id="resE"></div>
+        </div>
+        <div class="chint" id="hintE" onclick="clickMode('e')">
+          <i id="hintEi" class="fa-regular fa-map-pin"></i>
+          <span id="hintEt">Klik untuk pilih dari peta</span>
+        </div>
+      </div>
+
+      <!-- Find -->
+      <button class="btn btn-p" id="findBtn" onclick="findRoute()" disabled>
+        <i class="fa-solid fa-route"></i> Tampilkan Semua Rute
+      </button>
+
+      <!-- Legend -->
+      <div class="legend" id="legend">
+        <p class="slabel" style="margin-bottom:6px">Rute di Peta <span id="legCount" style="color:var(--blue);font-size:9px;margin-left:4px;"></span></p>
+        <div id="legItems"></div>
+      </div>
+
+      <!-- Route Info -->
+      <div class="rinfo" id="rinfo">
+        <p class="slabel" style="margin-bottom:7px" id="rinfoTitle">Detail Rute</p>
+        <div class="rstats">
+          <div class="rstat"><div class="rstat-ic">&#128205;</div><div><span class="rstat-v" id="vDist">-</span><span class="rstat-u">km</span></div><div class="rstat-l">Jarak</div></div>
+          <div class="rstat"><div class="rstat-ic">&#9200;</div><div><span class="rstat-v" id="vDur">-</span><span class="rstat-u">mnt</span></div><div class="rstat-l">Estimasi</div></div>
+        </div>
+        <button class="btn btn-g" id="animBtn" onclick="toggleAnim()"><i class="fa-solid fa-play"></i> Animasi Rute</button>
+        <button class="stog" onclick="toggleSteps()">
+          <i class="fa-solid fa-list-ol"></i>
+          <span id="stogTxt">Langkah Navigasi</span>
+          <i class="fa-solid fa-chevron-down" id="stogChv" style="margin-left:auto;transition:transform .3s"></i>
+        </button>
+        <div class="scon" id="scon"><div class="slist" id="slist"></div></div>
+      </div>
+
+      <!-- Reset -->
+      <button class="btn btn-d" onclick="resetMap()">
+        <i class="fa-solid fa-rotate-left"></i> Reset
+      </button>
+
+    </div>
+    <div id="statusEl" style="display:none"></div>
+  </aside>
+
+  <!-- MAP -->
+  <div class="mwrap">
+    <div id="map"></div>
+    <div class="mhint" id="mhint">
+      <div class="pdot" id="pdot"></div>
+      <span id="ptext">Klik pada peta untuk memilih titik awal</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const OSRM = "https://router.project-osrm.org/route/v1";
+const NOM  = "https://nominatim.openstreetmap.org/search";
+const PROF = { driving:"driving", walking:"foot", cycling:"bike" };
+
+// Definisi visual tiap rute
+// Rute index 0 = tercepat (OSRM sort by duration)
+const RD = [
+  { name:"Tercepat",     color:"#4f86f7", glow:"rgba(79,134,247,.3)",  w:7, wh:9  },
+  { name:"Alternatif 1", color:"#f97316", glow:"rgba(249,115,22,.3)",  w:5, wh:7  },
+  { name:"Alternatif 2", color:"#a78bfa", glow:"rgba(167,139,250,.3)", w:5, wh:7  },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let st = { s:null, e:null, mode:"driving", cmode:null, routes:[], active:0, animOn:false, animTm:null, animIdx:0 };
+let mkS=null, mkE=null, mkMov=null;
+let lines = [];   // [{glow:L.polyline, main:L.polyline}, ...]
+
+// ============================================================
+// MAP INIT
+// ============================================================
+const map = L.map("map", { center:[-2.5,118], zoom:5 });
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+  attribution:"&copy; OpenStreetMap &copy; CARTO", maxZoom:19
+}).addTo(map);
+
+// ============================================================
+// MARKER ICONS
+// ============================================================
+function mkIcon(grad, em) {
+  return L.divIcon({
+    className:"",
+    html:'<div style="width:32px;height:32px;background:'+grad+';border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.85)"><span style="transform:rotate(45deg);font-size:14px">'+em+'</span></div>',
+    iconSize:[32,42], iconAnchor:[16,40], popupAnchor:[0,-40]
+  });
+}
+const IKOS = mkIcon("linear-gradient(135deg,#10b981,#059669)","&#127937;");
+const IKOE = mkIcon("linear-gradient(135deg,#ef4444,#dc2626)","&#127919;");
+const IKMV = L.divIcon({ className:"", html:'<div class="mm"></div>', iconSize:[16,16], iconAnchor:[8,8] });
+
+// ============================================================
+// MAP CLICK
+// ============================================================
+map.on("click", function(e) {
+  const {lat,lng} = e.latlng;
+  if (st.cmode) {
+    st.cmode==="s" ? setS(lat,lng) : setE(lat,lng);
+    st.cmode = null;
+    updHint();
+    return;
+  }
+  if (!st.s)      setS(lat,lng);
+  else if (!st.e) setE(lat,lng);
+  else            { clearPts(); setS(lat,lng); }
+  updHint();
+});
+
+function setS(lat,lng) {
+  st.s = {lat,lng};
+  if(mkS) map.removeLayer(mkS);
+  mkS = L.marker([lat,lng],{icon:IKOS}).addTo(map)
+    .bindPopup("<b>Titik Awal</b><br><small>"+lat.toFixed(5)+", "+lng.toFixed(5)+"</small>").openPopup();
+  document.getElementById("coordS").textContent = lat.toFixed(4)+", "+lng.toFixed(4);
+  document.getElementById("hintSi").className = "fa-solid fa-circle-check";
+  document.getElementById("hintSt").textContent = "Titik awal terpilih";
+  document.getElementById("hintS").classList.add("on");
+  document.getElementById("cardS").classList.add("on");
+  chkBtn();
+}
+function setE(lat,lng) {
+  st.e = {lat,lng};
+  if(mkE) map.removeLayer(mkE);
+  mkE = L.marker([lat,lng],{icon:IKOE}).addTo(map)
+    .bindPopup("<b>Titik Tujuan</b><br><small>"+lat.toFixed(5)+", "+lng.toFixed(5)+"</small>").openPopup();
+  document.getElementById("coordE").textContent = lat.toFixed(4)+", "+lng.toFixed(4);
+  document.getElementById("hintEi").className = "fa-solid fa-circle-check";
+  document.getElementById("hintEt").textContent = "Titik tujuan terpilih";
+  document.getElementById("hintE").classList.add("on");
+  document.getElementById("cardE").classList.add("on");
+  chkBtn();
+}
+function chkBtn() { document.getElementById("findBtn").disabled = !(st.s && st.e); }
+function clickMode(t) { st.cmode=t; updHint(t); showSt(t==="s"?"Klik peta untuk titik awal":"Klik peta untuk titik tujuan","info"); }
+function setMode(m) { st.mode=m; document.querySelectorAll(".mbtn").forEach(b=>b.classList.toggle("on",b.dataset.mode===m)); }
+
+// ============================================================
+// FIND ROUTE — ambil semua alternatif dari OSRM
+// ============================================================
+async function findRoute() {
+  if (!st.s || !st.e) return;
+  clearLines();
+  stopAnim();
+  st.routes = [];
+
+  showSt("Mencari semua rute alternatif...","load");
+  document.getElementById("findBtn").disabled = true;
+  document.getElementById("legend").classList.remove("on");
+  document.getElementById("rinfo").classList.remove("on");
+
+  try {
+    const prof = PROF[st.mode] || "driving";
+
+    // Bangun URL OSRM:
+    // - alternatives=true  → minta rute alternatif
+    // - overview=full      → koordinat lengkap tiap rute
+    // - geometries=geojson → format koordinat
+    // - steps=true         → langkah navigasi
+    const coords = st.s.lng+","+st.s.lat+";"+st.e.lng+","+st.e.lat;
+    const params = "overview=full&geometries=geojson&steps=true&alternatives=true";
+    const url    = OSRM+"/"+prof+"/"+coords+"?"+params;
+
+    console.log("[MapRoute] Fetching:", url);
+
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("HTTP "+resp.status);
+    const data = await resp.json();
+
+    console.log("[MapRoute] OSRM code:", data.code, "| routes returned:", data.routes ? data.routes.length : 0);
+
+    if (data.code !== "Ok" || !data.routes || data.routes.length === 0) {
+      throw new Error(data.message || "Rute tidak ditemukan.");
+    }
+
+    // Simpan tiap rute
+    st.routes = data.routes.map(function(r, i) {
+      // Koordinat GeoJSON: [lng,lat] → Leaflet: [lat,lng]
+      var coords = r.geometry.coordinates.map(function(c){ return [c[1],c[0]]; });
+      return {
+        i: i,
+        coords: coords,
+        dist: (r.distance/1000).toFixed(2),
+        dur:  Math.round(r.duration/60),
+        steps: extractSteps(r)
+      };
+    });
+
+    console.log("[MapRoute] Routes to draw:", st.routes.length);
+    st.routes.forEach(function(r,i){ console.log("  Route "+i+": "+r.dist+"km, "+r.dur+"min, "+r.coords.length+" pts"); });
+
+    // ── Gambar semua rute sekaligus ──
+    // Draw terbalik: index besar dulu (di bawah), index 0 (tercepat) paling atas
+    for (var i = st.routes.length - 1; i >= 0; i--) {
+      drawLine(i);
+    }
+
+    // Zoom ke semua koordinat
+    var allPts = [];
+    st.routes.forEach(function(r){ allPts = allPts.concat(r.coords); });
+    map.fitBounds(L.latLngBounds(allPts), { padding:[60,60] });
+
+    // Tampilkan legend & info rute pertama
+    renderLegend();
+    showInfo(0);
+
+    var msg = st.routes.length === 1
+      ? "1 rute ditemukan (OSRM tidak menemukan jalur berbeda untuk lokasi ini)"
+      : st.routes.length+" rute ditemukan — hover garis untuk info, klik untuk detail";
+    showSt(msg, "ok");
+
+  } catch(err) {
+    var m = err.message.indexOf("Failed to fetch") >= 0
+      ? "Gagal konek. Cek koneksi internet."
+      : err.message;
+    showSt(m,"err");
+    console.error("[MapRoute] Error:", err);
+  } finally {
+    document.getElementById("findBtn").disabled = false;
+  }
+}
+
+// ============================================================
+// DRAW 1 POLYLINE (dengan glow layer di bawah)
+// ============================================================
+function drawLine(idx) {
+  var route = st.routes[idx];
+  var rd    = RD[idx] || RD[RD.length-1];
+
+  // Layer 1: glow (lebih tebal, transparan) — tidak intercept mouse
+  var glowLine = L.polyline(route.coords, {
+    color:       rd.glow,
+    weight:      rd.w + 6,
+    opacity:     1,
+    lineCap:     "round",
+    lineJoin:    "round",
+    interactive: false
+  }).addTo(map);
+
+  // Layer 2: garis utama
+  var mainLine = L.polyline(route.coords, {
+    color:       rd.color,
+    weight:      rd.w,
+    opacity:     idx === 0 ? 0.92 : 0.72,
+    lineCap:     "round",
+    lineJoin:    "round",
+    smoothFactor:1
+  }).addTo(map);
+
+  // Tooltip saat hover (konten HTML)
+  mainLine.bindTooltip(tooltipHTML(idx, route, rd), {
+    sticky: true, direction:"top", offset:[0,-6], className:"rtt"
+  });
+
+  // Hover: perbesar
+  mainLine.on("mouseover", function() {
+    this.setStyle({ weight:rd.wh, opacity:1 });
+    glowLine.setStyle({ opacity:1 });
+  });
+  mainLine.on("mouseout", function() {
+    var isActive = (st.active === idx);
+    this.setStyle({ weight: isActive ? rd.wh : rd.w, opacity: isActive ? 1 : (idx===0?0.92:0.72) });
+    glowLine.setStyle({ opacity: isActive ? 1 : 1 });
+  });
+
+  // Klik: tampilkan info + highlight
+  mainLine.on("click", function(e) {
+    L.DomEvent.stopPropagation(e);
+    showInfo(idx);
+    setActive(idx);
+  });
+
+  lines[idx] = { glow: glowLine, main: mainLine };
+}
+
+// ============================================================
+// TOOLTIP HTML
+// ============================================================
+function tooltipHTML(idx, route, rd) {
+  var dot = '<span style="display:inline-block;width:9px;height:9px;background:'+rd.color+';border-radius:50%;vertical-align:middle;margin-right:5px;box-shadow:0 0 5px '+rd.color+'"></span>';
+  var icons = ["&#9889;","&#128740;","&#128256;"];
+  return '<div style="min-width:150px">'
+    +'<div style="font-weight:700;font-size:13px;margin-bottom:5px">'+dot+(icons[idx]||"&#9889;")+" "+rd.name+'</div>'
+    +'<div style="display:flex;gap:10px;color:#94a3b8;font-size:11px">'
+    +'<span>&#128205; '+route.dist+' km</span>'
+    +'<span>&#9200; '+route.dur+' mnt</span>'
+    +'</div>'
+    +'<div style="font-size:9px;color:#64748b;margin-top:4px">Klik untuk detail &amp; animasi</div>'
+    +'</div>';
+}
+
+// ============================================================
+// SET ACTIVE ROUTE (highlight)
+// ============================================================
+function setActive(idx) {
+  st.active = idx;
+  lines.forEach(function(obj, i) {
+    if (!obj) return;
+    var rd = RD[i] || RD[RD.length-1];
+    if (i === idx) {
+      obj.main.setStyle({ weight:rd.wh, opacity:1 });
+      obj.glow.setStyle({ opacity:1 });
+      obj.main.bringToFront();
+    } else {
+      obj.main.setStyle({ weight:rd.w-1, opacity:0.35 });
+      obj.glow.setStyle({ opacity:0.3 });
+    }
+  });
+  // Update legend highlight
+  document.querySelectorAll(".leg-item").forEach(function(el,i){
+    el.style.opacity = (i===idx) ? "1" : "0.5";
+  });
+}
+
+// ============================================================
+// LEGEND
+// ============================================================
+function renderLegend() {
+  var cont = document.getElementById("legItems");
+  cont.innerHTML = "";
+  document.getElementById("legCount").textContent = "("+st.routes.length+" rute)";
+
+  st.routes.forEach(function(r, i) {
+    var rd   = RD[i] || RD[RD.length-1];
+    var item = document.createElement("div");
+    item.className = "leg-item";
+    item.innerHTML =
+      '<div class="leg-line" style="background:'+rd.color+';box-shadow:0 0 5px '+rd.color+'"></div>'
+      +'<span class="leg-text">'+rd.name+'</span>'
+      +'<span class="leg-meta">'+r.dist+'km &bull; '+r.dur+'mnt</span>';
+    item.onclick = function() { showInfo(i); setActive(i); };
+    cont.appendChild(item);
+  });
+  document.getElementById("legend").classList.add("on");
+}
+
+// ============================================================
+// SHOW ROUTE INFO IN SIDEBAR
+// ============================================================
+function showInfo(idx) {
+  st.active = idx;
+  var r  = st.routes[idx];
+  var rd = RD[idx] || RD[RD.length-1];
+  var dot = '<span style="display:inline-block;width:9px;height:9px;background:'+rd.color+';border-radius:50%;margin-right:5px;vertical-align:middle"></span>';
+  document.getElementById("rinfoTitle").innerHTML = dot+'<span style="color:'+rd.color+'">'+rd.name+'</span>';
+  document.getElementById("vDist").textContent = r.dist;
+  document.getElementById("vDur").textContent  = r.dur;
+  document.getElementById("rinfo").classList.add("on");
+  renderSteps(r.steps);
+  // collapse steps
+  document.getElementById("scon").classList.remove("on");
+  document.getElementById("stogTxt").textContent = "Langkah Navigasi";
+  document.getElementById("stogChv").style.transform = "rotate(0)";
+  stopAnim();
+}
+
+// ============================================================
+// ANIMASI
+// ============================================================
+function toggleAnim() {
+  if (st.animOn) stopAnim();
+  else           startAnim();
+}
+function startAnim() {
+  var r = st.routes[st.active];
+  if (!r) return;
+  st.animOn=true; st.animIdx=0;
+  if(mkMov) map.removeLayer(mkMov);
+  mkMov = L.marker(r.coords[0],{icon:IKMV}).addTo(map);
+  document.getElementById("animBtn").innerHTML = '<i class="fa-solid fa-stop"></i> Hentikan';
+  tick();
+}
+function tick() {
+  var r = st.routes[st.active];
+  if (!st.animOn || !r || st.animIdx >= r.coords.length) {
+    st.animOn=false;
+    document.getElementById("animBtn").innerHTML = '<i class="fa-solid fa-rotate-left"></i> Ulangi';
+    showSt("Sampai tujuan!","ok");
+    return;
+  }
+  mkMov.setLatLng(r.coords[st.animIdx++]);
+  st.animTm = setTimeout(tick, Math.max(8, 65-map.getZoom()*2));
+}
+function stopAnim() {
+  st.animOn=false;
+  if(st.animTm) clearTimeout(st.animTm);
+  if(mkMov){ map.removeLayer(mkMov); mkMov=null; }
+  var b = document.getElementById("animBtn");
+  if(b) b.innerHTML='<i class="fa-solid fa-play"></i> Animasi Rute';
+}
+
+// ============================================================
+// GEOCODING
+// ============================================================
+async function geo(t) {
+  var iEl = document.getElementById(t==="s"?"inS":"inE");
+  var rEl = document.getElementById(t==="s"?"resS":"resE");
+  var q   = iEl.value.trim();
+  if (!q) return;
+  rEl.style.display="none";
+  showSt("Mencari lokasi...","load");
+  try {
+    var res  = await fetch(NOM+"?q="+encodeURIComponent(q)+"&format=json&limit=5",{headers:{"Accept-Language":"id"}});
+    var data = await res.json();
+    if (!data || !data.length){ showSt("Lokasi tidak ditemukan","err"); return; }
+    rEl.innerHTML=""; rEl.style.display="block";
+    data.forEach(function(it){
+      var name = (it.display_name||"").split(",")[0];
+      var el   = document.createElement("div");
+      el.className="sres-item";
+      el.innerHTML='<div class="sres-name">'+name+'</div><div class="sres-addr">'+it.display_name+'</div>';
+      el.onclick=function(){
+        iEl.value=name; rEl.style.display="none";
+        t==="s" ? setS(+it.lat,+it.lon) : setE(+it.lat,+it.lon);
+        map.setView([+it.lat,+it.lon],14); clearSt();
+      };
+      rEl.appendChild(el);
+    });
+    showSt(data.length+" lokasi ditemukan","ok");
+  } catch(e){ showSt("Gagal: "+e.message,"err"); }
+}
+document.addEventListener("click",function(e){ if(!e.target.closest(".lcard")) document.querySelectorAll(".sres").forEach(function(el){el.style.display="none";}); });
+
+// ============================================================
+// STEPS
+// ============================================================
+function extractSteps(r) {
+  var out=[];
+  (r.legs||[]).forEach(function(leg){
+    (leg.steps||[]).forEach(function(s){
+      out.push({ name:s.name||"", type:(s.maneuver&&s.maneuver.type)||"", mod:(s.maneuver&&s.maneuver.modifier)||"", dist:(s.distance/1000).toFixed(2), dur:Math.round(s.duration/60) });
+    });
+  });
+  return out;
+}
+function renderSteps(steps) {
+  var list=document.getElementById("slist");
+  list.innerHTML="";
+  if(!steps||!steps.length){ list.innerHTML='<p style="color:var(--muted);font-size:10px;text-align:center;padding:8px">Tidak ada data langkah.</p>'; return; }
+  var ic={depart:"&#127937;",arrive:"&#127919;",turn:"&#8617;","new name":"&#11014;",merge:"&#128256;",roundabout:"&#128260;"};
+  steps.forEach(function(s,i){
+    if(!s.name&&!s.type) return;
+    var el=document.createElement("div"); el.className="sitem";
+    el.innerHTML='<div class="snum">'+(i+1)+'</div><div class="stxt">'+(ic[s.type]||"&#11014;")+" <strong>"+(s.name||s.type)+(s.mod?" ("+s.mod+")":"")+"</strong><br><span style='color:var(--muted)'>"+s.dist+"km &bull; "+s.dur+"mnt</span></div>";
+    list.appendChild(el);
+  });
+}
+function toggleSteps(){
+  var c=document.getElementById("scon"), on=c.classList.toggle("on");
+  document.getElementById("stogTxt").textContent = on?"Sembunyikan":"Langkah Navigasi";
+  document.getElementById("stogChv").style.transform = on?"rotate(180deg)":"rotate(0)";
+}
+
+// ============================================================
+// RESET
+// ============================================================
+function clearLines() {
+  lines.forEach(function(obj){
+    if(obj && obj.glow) map.removeLayer(obj.glow);
+    if(obj && obj.main) map.removeLayer(obj.main);
+  });
+  lines=[];
+}
+function clearPts() {
+  st.s=null; st.e=null;
+  if(mkS){ map.removeLayer(mkS); mkS=null; }
+  if(mkE){ map.removeLayer(mkE); mkE=null; }
+  ["S","E"].forEach(function(t){
+    document.getElementById("coord"+t).textContent="\u2014";
+    document.getElementById("hint"+t+"i").className="fa-regular fa-map-pin";
+    document.getElementById("hint"+t+"t").textContent="Klik untuk pilih dari peta";
+    document.getElementById("hint"+t).classList.remove("on");
+    document.getElementById("card"+t).classList.remove("on");
+    document.getElementById("in"+t).value="";
+  });
+}
+function resetMap(){
+  clearPts(); clearLines(); stopAnim();
+  st.routes=[]; st.cmode=null;
+  document.getElementById("legend").classList.remove("on");
+  document.getElementById("rinfo").classList.remove("on");
+  document.getElementById("scon").classList.remove("on");
+  chkBtn(); clearSt(); updHint();
+}
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function showSt(msg,type){
+  var el=document.getElementById("statusEl");
+  el.style.display="flex"; el.className="status "+type;
+  el.innerHTML = type==="load"?'<div class="spin"></div><span>'+msg+'</span>':'<span>'+msg+'</span>';
+}
+function clearSt(){ document.getElementById("statusEl").style.display="none"; }
+function updHint(m){
+  var dot=document.getElementById("pdot"), txt=document.getElementById("ptext");
+  if(m==="s")        { dot.className="pdot g"; txt.textContent="Klik peta untuk titik awal"; }
+  else if(m==="e")   { dot.className="pdot r"; txt.textContent="Klik peta untuk titik tujuan"; }
+  else if(!st.s)     { dot.className="pdot";   txt.textContent="Klik pada peta untuk memilih titik awal"; }
+  else if(!st.e)     { dot.className="pdot g"; txt.textContent="Klik peta untuk memilih titik tujuan"; }
+  else               { dot.className="pdot";   txt.textContent="Kedua titik dipilih \u2014 klik Tampilkan Rute"; }
+}
+updHint();
+</script>
+</body>
+</html>
